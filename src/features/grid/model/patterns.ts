@@ -1,10 +1,17 @@
-import { emptyGrid } from '../../../shared/grid';
-import type { Grid } from '../../../shared/types';
+import type { CellEvent, Grid, LatticeKind } from '../../../shared/types';
+import { makeLattice } from '../../../shared/grid';
+
 export type PatternName = 'garden' | 'gliders' | 'pulse' | 'random' | 'empty';
-export function makePattern(name: PatternName, size: number, seed = 47): Grid {
-  const grid = emptyGrid(size);
+
+export function makePattern(name: PatternName, size: number, seed = 47, kind: LatticeKind = 'square'): Grid {
+  const lattice = makeLattice(kind, size);
+  const grid = Array<number>(lattice.count).fill(0);
   const put = (x: number, y: number, points: number[][]) => {
-    for (const [dx, dy] of points) grid[((y + dy) % size) * size + (x + dx) % size] = 1;
+    for (const [dx, dy] of points) {
+      const px = (x + dx) % size;
+      const py = (y + dy) % size;
+      grid[py * size + px] = 1;
+    }
   };
   const glider = [[1, 0], [2, 1], [0, 2], [1, 2], [2, 2]];
   if (name === 'garden') {
@@ -28,4 +35,13 @@ export function makePattern(name: PatternName, size: number, seed = 47): Grid {
     }
   }
   return grid;
+}
+
+/** 把一枚事件按格制重新取格心，供对照视图画在同一张画布上。 */
+export function latticeEvents(events: CellEvent[], kind: LatticeKind, size: number): CellEvent[] {
+  const lattice = makeLattice(kind, size);
+  return events.map(event => {
+    const cell = lattice.cell(event.index);
+    return { ...event, x: cell.x, y: cell.y };
+  });
 }

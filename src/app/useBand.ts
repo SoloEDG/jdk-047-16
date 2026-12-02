@@ -1,12 +1,17 @@
 import { useRef, useState } from 'react';
-import type { BandDocument, CellEvent, Grid, Note } from '../shared/types';
+import type { BandDocument, CellEvent, ConversionSnapshot, Grid, LatticeOrigin, LatticeKind, Note } from '../shared/types';
 import { copyDocument } from '../shared/copy';
+import { makeLattice } from '../shared/grid';
 import { defaultRule } from '../features/rules';
 import { makePattern } from '../features/grid';
 import { defaultVoices } from '../features/mapping';
 import { defaultRhythm } from '../features/rhythm';
-function initialDocument(): BandDocument {
-  return { size: 24, seed: makePattern('garden', 24), rule: structuredClone(defaultRule), voices: structuredClone(defaultVoices), rhythm: defaultRhythm() };
+
+export function initialDocument(): BandDocument {
+  return { size: 24, lattice: 'square', seed: makePattern('garden', 24, 47, 'square'), rule: structuredClone(defaultRule), voices: structuredClone(defaultVoices), rhythm: defaultRhythm() };
+}
+export function latticeFor(kind: LatticeKind, size: number) {
+  return makeLattice(kind, size);
 }
 export function useBand() {
   const [document, setDocument] = useState(initialDocument);
@@ -14,7 +19,7 @@ export function useBand() {
   const [generation, setGeneration] = useState(0);
   const [events, setEvents] = useState<CellEvent[]>([]);
   const [notes, setNotes] = useState<Note[]>([]);
-  const current = useRef({ document, grid, generation });
+  const current = useRef({ document, grid, generation, origin: null as (LatticeOrigin | null)[] | null });
   function updateDocument(next: BandDocument) {
     current.current.document = next;
     setDocument(next);
@@ -25,11 +30,13 @@ export function useBand() {
     setGrid(next);
     setGeneration(nextGeneration);
   }
-  function restore(next: { document: BandDocument; grid: Grid; generation: number }) {
+  function restoreOrigin(next: (LatticeOrigin | null)[]) { current.current.origin = next; }
+  function restore(next: ConversionSnapshot) {
     updateDocument(copyDocument(next.document));
     updateGrid([...next.grid], next.generation);
-    setEvents([]);
-    setNotes([]);
+    setEvents(structuredClone(next.events));
+    setNotes(structuredClone(next.notes));
+    current.current.origin = structuredClone(next.origin);
   }
-  return { document, grid, generation, events, notes, current, updateDocument, updateGrid, setEvents, setNotes, restore };
+  return { document, grid, generation, events, notes, current, updateDocument, updateGrid, setEvents, setNotes, restoreOrigin, restore };
 }
